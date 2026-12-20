@@ -18,7 +18,32 @@ const S = {
   device: null, tier: "mid",
   style: store.get("style", "balanced"), fingers: String(store.get("fingers", "4")), game: store.get("game", "ff"),
   sound: store.get("sound", true), lite: store.get("lite", null), hudFilter: "all",
+  premium: store.get("premium", false), premiumUntil: store.get("premium_until", null), lastOrder: null,
 };
+const FN = "https://ntabqyjhrfhjybzuuzem.supabase.co/functions/v1/ffs-api", PK = "sb_publishable_w4ThDCkjCDMtYe5PVfDGvQ_gXJZxQ5j";
+S.uid = (() => { if (NATIVE) { try { return FFS.uid(); } catch {} } let u = store.get("uid", ""); if (!/^[a-f0-9]{32}$/.test(u)) { u = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join(""); store.set("uid", u); } return u; })();
+const pricing = () => Object.assign({ enabled: false, lkr: 299, usd: 3.99, days: 7 }, S.cfg.pricing || {});
+const locked = () => pricing().enabled && !S.premium;
+async function fn(body) {
+  const ctl = new AbortController(); setTimeout(() => ctl.abort(), 20000);
+  const r = await fetch(FN, { method: "POST", headers: { apikey: PK, "content-type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "Network error"); return d;
+}
+function setPremium(d) {
+  const was = S.premium;
+  S.premium = !!d.premium; S.premiumUntil = d.premium_until || null; S.lastOrder = d.last_order || null;
+  store.set("premium", S.premium); store.set("premium_until", S.premiumUntil);
+  try { NATIVE && FFS.setPremium(S.premium); } catch {}
+  return S.premium && !was;
+}
+async function syncUser(hello) {
+  try {
+    const d = await fn({ action: hello ? "hello" : "status", uid: S.uid, model: S.device ? ((S.device.brand ? S.device.brand + " " : "") + S.device.model) : "" });
+    const gained = setPremium(d);
+    if (gained) { SFX.power(); vib(80); toast("👑 Premium unlocked! Enjoy 🔥"); closePay(); }
+    return d;
+  } catch { return null; }
+}
 
 // ---------------- sound (WebAudio, no files) ----------------
 let AC = null, master = null;
@@ -252,8 +277,16 @@ async function runScan() {
 
 // ---------------- setup ----------------
 function pick(groupSel, val, key) {
-  $$(groupSel + " .card3d").forEach(b => b.classList.toggle("sel", b.dataset.v === String(val)));
-  $$(groupSel + " .card3d").forEach(b => b.onclick = () => { S[key] = b.dataset.v; store.set(key, b.dataset.v); pick(groupSel, b.dataset.v, key); SFX.tap(); vib(12); });
+  if (key === "style" && locked() && val !== "balanced") { val = "balanced"; S.style = "balanced"; }
+  $$(groupSel + " .card3d").forEach(b => {
+    b.classList.toggle("sel", b.dataset.v === String(val));
+    const lk = key === "style" && locked() && b.dataset.v !== "balanced";
+    b.classList.toggle("locked", lk);
+  });
+  $$(groupSel + " .card3d").forEach(b => b.onclick = () => {
+    if (b.classList.contains("locked")) { SFX.tap(); openPay(); return; }
+    S[key] = b.dataset.v; store.set(key, b.dataset.v); pick(groupSel, b.dataset.v, key); SFX.tap(); vib(12);
+  });
 }
 function setupScreen() {
   const d = S.device;
@@ -330,17 +363,26 @@ ${KEYS.map(([k, n]) => `<div class="sbar"><div class="row"><span class="nm">${n}
 <div class="btnrow"><button class="btn ghost" id="reSetup">✏️ Style maathu</button><button class="btn ghost" id="openGame">🎮 ${gameName} open</button></div></div>
 <div class="panel"><h3>🖼️ Game-la ippadi set pannunga</h3>${sensiVisual(v)}${stepVisual()}
 <ol class="steps"><li>${gameName} open pannunga</li><li>Mela right corner <b>⚙️ Settings</b> tap pannunga</li><li><b>Sensitivity</b> tab-ku ponga</li><li>Mela irukka maadhiri ovvoru slider-ayum same number-ku set pannunga</li><li>Training ground-la 10 nimisham test pannunga. Thalaiya thaandi ponaa 5 kammi, varalaiyaa 5 koottunga</li></ol></div>
+${locked() ? `<div class="panel" style="text-align:center"><h3 style="justify-content:center">👑 Rush / Sniper sensi venumaa?</h3><p>Premium-la ellaa styles, HUD codes, full settings, no ads.</p><button class="btn fire sm" data-pay>UNLOCK PREMIUM</button></div>` : ""}
 <p class="mini" style="text-align:center">Sensi data: ${esc(c.update_name)} · updated ${esc(c.updated_at || "")}</p>`;
   requestAnimationFrame(() => {
     $$("#p-sensi .fill").forEach((f, i) => setTimeout(() => { f.style.width = f.dataset.w + "%"; SFX.blip(); }, 120 + i * 140));
     $$("#p-sensi .val").forEach((el, i) => { const to = +el.dataset.to; let n = 0; setTimeout(() => { const h = setInterval(() => { n = Math.min(to, n + Math.ceil(to / 18)); el.textContent = n; if (n >= to) clearInterval(h); }, 40); }, 120 + i * 140); });
   });
+  bindPay($("#p-sensi"));
   $("#cpAll").onclick = () => copy(textAll, "Sensi copied ✅");
   $("#shareS").onclick = () => { SFX.tap(); if (NATIVE) FFS.share(textAll); else copy(textAll); };
   $("#reSetup").onclick = () => { SFX.tap(); setupScreen(); };
   $("#openGame").onclick = () => { SFX.tap(); if (!(NATIVE && FFS.openGame(S.game === "max"))) toast(gameName + " install pannala"); };
 }
+const LOCK_HTML = what => `<div class="panel lockp"><div class="lk3d">🔒</div><h3 style="justify-content:center">${what} — Premium</h3>
+<p style="text-align:center">Unlock pannaa ellaa premium features-um kidaikkum:</p>
+<p class="perks">✅ Rush &amp; Sniper sensi<br>✅ Full game settings guide<br>✅ Pro HUD codes library<br>✅ Training + warm-up timer<br>✅ No ads</p>
+<button class="btn fire big" style="margin:8px auto 0;display:block" data-pay>👑 UNLOCK — LKR ${pricing().lkr} / $${pricing().usd}</button>
+<p class="mini" style="text-align:center">${pricing().days} naal premium · Bank transfer or PayPal / Card</p></div>`;
+function bindPay(root) { $$("[data-pay]", root).forEach(b => b.onclick = () => { SFX.tap(); openPay(); }); }
 function renderSettings() {
+  if (locked()) { $("#p-settings").innerHTML = LOCK_HTML("Settings guide"); bindPay($("#p-settings")); return; }
   const gs = S.cfg.game_settings[S.tier], v = computeSensi();
   const rows = [["Graphics", gs.graphics], ["FPS", gs.fps], ["Shadow", gs.shadow], ["High Res", gs.high_res], ["Aim Precision", gs.aim_precision], ["Auto Pickup", gs.auto_pickup], ["Quick Weapon Switch", gs.quick_switch], ["Vibration", gs.vibration], ["Fire button size", v.fire_button + "%"]];
   $("#p-settings").innerHTML = `
@@ -353,6 +395,7 @@ ${rows.map(([n, val]) => `<div class="srow"><span>${n}</span><b>${esc(val)}</b><
   $("#cpSet").onclick = () => copy(`⚙️ FF Settings (${S.device.model})\n` + rows.map(([n, v2]) => `${n}: ${v2}`).join("\n") + "\n— FF Sensitive by M.A.M Farhan", "Settings copied ✅");
 }
 function renderHud() {
+  if (locked()) { $("#p-hud").innerHTML = LOCK_HTML("HUD codes"); bindPay($("#p-hud")); return; }
   const all = S.cfg.hud || [], liked = store.get("liked", {});
   const list = all.filter(h => S.hudFilter === "all" || String(h.fingers) === S.hudFilter || h.style === S.hudFilter);
   $("#p-hud").innerHTML = `
@@ -370,6 +413,7 @@ ${h.img ? `<img src="${esc(h.img)}" alt="HUD preview" loading="lazy">` : hudVisu
   $$("#p-hud [data-like]").forEach(b => b.onclick = () => { const l = store.get("liked", {}); l[b.dataset.like] = !l[b.dataset.like]; store.set("liked", l); SFX.tap(); vib(15); renderHud(); });
 }
 function renderTrain() {
+  if (locked()) { $("#p-train").innerHTML = LOCK_HTML("Training"); bindPay($("#p-train")); return; }
   $("#p-train").innerHTML = `
 <div class="panel"><h3>🎯 Headshot eppadi? (watch)</h3>${dragVisual()}</div>
 ${(S.cfg.tips || []).map(t => `<div class="panel"><h3>🔥 ${esc(t.title)}</h3><p>${esc(t.text)}</p></div>`).join("")}
@@ -391,6 +435,10 @@ function renderAbout() {
   const d = S.device;
   $("#p-about").innerHTML = `
 <div class="panel"><div class="dev"><img src="img/logo.jpg" alt=""><div><b>FF Sensitive</b><span class="mini">Developer: <b style="display:inline;font-size:14px">M.A.M Farhan</b></span><br><span class="mini">by The ZH Creative · ${NATIVE ? "v" + esc(FFS.version()) : "web"}</span></div></div></div>
+<div class="panel"><h3>👑 Premium</h3>
+${pricing().enabled || S.premium ? `<div class="srow"><span>Status</span><b>${S.premium ? "ACTIVE" : "FREE"}</b></div>${S.premium ? `<div class="srow"><span>Valid till</span><b>${new Date(S.premiumUntil).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b></div>` : ""}<div class="btnrow"><button class="btn fire sm" data-pay>${S.premium ? "🔁 RENEW" : "👑 UNLOCK PREMIUM"}</button></div>` : `<p>Ippo ellaa features-um FREE 🎉</p>`}
+<div class="srow"><span>User ID</span><b style="font-family:Mono;font-size:11px" id="uidB">${S.uid.slice(0, 8)}…</b></div>
+<div class="btnrow"><button class="btn ghost" id="cpUid">📋 User ID copy</button></div></div>
 <div class="panel"><h3>📱 Unga phone</h3>
 ${[["Model", (d.brand ? d.brand + " " : "") + d.model], ["Chipset", d.soc || "-"], ["RAM", d.ramGB + " GB"], ["Screen", d.width + "x" + d.height + " · " + d.maxHz + "Hz"], ["Class", S.cfg.tiers[S.tier].label]].map(([a, b]) => `<div class="srow"><span>${a}</span><b>${esc(b)}</b></div>`).join("")}
 <div class="btnrow"><button class="btn ghost" id="rescan">🔄 Re-scan</button><button class="btn ghost" id="refresh">☁️ Update check</button></div></div>
@@ -398,6 +446,8 @@ ${[["Model", (d.brand ? d.brand + " " : "") + d.model], ["Chipset", d.soc || "-"
 <div class="toggle"><span>🔊 Sound effects</span><button class="sw ${S.sound ? "on" : ""}" id="swSound" aria-label="Sound"></button></div>
 <div class="toggle"><span>⚡ Lite mode (budget phones)</span><button class="sw ${S.lite ? "on" : ""}" id="swLite" aria-label="Lite mode"></button></div></div>
 <div class="panel"><p style="font-size:13px">FF Sensitive is an independent fan tool. Not affiliated with, endorsed or sponsored by Garena or Free Fire. Sensitivity values are recommendations — app game files-ayo account-ayo thodaadhu.</p></div>`;
+  bindPay($("#p-about"));
+  $("#cpUid").onclick = () => copy(S.uid, "User ID copied ✅");
   $("#rescan").onclick = () => runScan();
   $("#refresh").onclick = async () => { SFX.sweep(); toast("Checking..."); const v = S.cfg.version; await loadConfig(); renderAll(); toast(S.cfg.version !== v ? "Puthu update vandhuduchu 🔥" : "Already latest ✅"); };
   $("#swSound").onclick = e => { S.sound = !S.sound; store.set("sound", S.sound); e.target.classList.toggle("on", S.sound); $("#soundBtn").textContent = S.sound ? "🔊" : "🔇"; SFX.tap(); };
@@ -405,7 +455,7 @@ ${[["Model", (d.brand ? d.brand + " " : "") + d.model], ["Chipset", d.soc || "-"
 }
 function renderAll() {
   const c = S.cfg;
-  $("#topDev").textContent = `${S.device.model} · ${c.update_name}`;
+  $("#topDev").textContent = `${S.premium ? "👑 PREMIUM · " : ""}${S.device.model} · ${c.update_name}`;
   const n = $("#notice"); if (c.notice) { n.textContent = "📢 " + c.notice; n.classList.remove("hidden"); } else n.classList.add("hidden");
   renderSensi(); renderSettings(); renderHud(); renderTrain(); renderAbout();
 }
@@ -413,6 +463,60 @@ function openTab(p) {
   $$(".tab").forEach(t => t.classList.toggle("active", t.dataset.p === p));
   $$(".page").forEach(pg => pg.classList.toggle("active", pg.id === "p-" + p));
   if (p === "sensi") renderSensi();
+}
+
+// ---------------- payment sheet ----------------
+let payMode = "bank";
+function openPay() {
+  const p = pricing(), b = S.cfg.bank || {}, sh = $("#paySheet");
+  const pending = S.lastOrder && S.lastOrder.status === "pending";
+  sh.innerHTML = `<div class="sheet"><button class="x" id="payX" aria-label="Close">✕</button>
+<div class="crown">👑</div><h2>FF Sensitive PREMIUM</h2><p class="mini">${p.days} naal · ellaa features · no ads</p>
+<div class="ptabs"><button data-m="bank" class="${payMode === "bank" ? "on" : ""}">🇱🇰 Bank<br><b>LKR ${p.lkr}</b></button><button data-m="pp" class="${payMode === "pp" ? "on" : ""}">🌍 PayPal / Card<br><b>$${p.usd}</b></button></div>
+<div id="payBody"></div></div>`;
+  const body = $("#payBody");
+  if (payMode === "bank") {
+    body.innerHTML = pending ? `<div class="panel"><h3>⏳ Slip check aagudhu</h3><p>Unga slip kidaichiduchu. Admin check panni unlock pannuvaanga (perumbaalum sila mani nerathula). App-a thirumba open pannaa thaanaave unlock aagum.</p><button class="btn ghost" id="payNew">Innoru slip anuppa</button></div>` : `
+<div class="panel"><h3>1️⃣ Indha account-ku LKR ${p.lkr} anuppunga</h3>
+<div class="srow"><span>Bank</span><b>${esc(b.name || "")}</b></div><div class="srow"><span>Name</span><b>${esc(b.holder || "")}</b></div>
+<div class="srow"><span>Account</span><b id="accNo">${esc(b.account || "")}</b></div>
+<div class="btnrow"><button class="btn ghost" id="cpAcc">📋 Account no copy</button></div></div>
+<div class="panel"><h3>2️⃣ Slip photo upload pannunga</h3>
+<input id="payName" class="inp" placeholder="Unga name (optional)" maxlength="60">
+<label class="upl"><input type="file" id="slipIn" accept="image/*" hidden><span id="slipLbl">📷 Slip photo select pannunga</span></label>
+<img id="slipPrev" class="hidden" alt="slip preview">
+<button class="btn fire big" id="slipSend" style="margin-top:10px">📤 SEND SLIP</button></div>`;
+    const nb = $("#payNew"); if (nb) nb.onclick = () => { S.lastOrder = null; openPay(); };
+    const ca = $("#cpAcc"); if (ca) ca.onclick = () => copy(b.account || "", "Account no copied ✅");
+    let slip = null;
+    const si = $("#slipIn"); if (si) si.onchange = async () => {
+      const f = si.files[0]; if (!f) return;
+      slip = await shrinkImg(f); $("#slipPrev").src = slip; $("#slipPrev").classList.remove("hidden"); $("#slipLbl").textContent = "✅ Slip ready — maatha tap pannunga"; SFX.blip();
+    };
+    const ss = $("#slipSend"); if (ss) ss.onclick = async () => {
+      if (!slip) return toast("Mudhalla slip photo select pannunga");
+      ss.disabled = true; ss.textContent = "Sending…";
+      try { await fn({ action: "bank_order", uid: S.uid, name: $("#payName").value, slip }); SFX.lock(); vib(40); toast("Slip anuppiyaachu ✅"); S.lastOrder = { status: "pending" }; openPay(); }
+      catch (e) { toast(e.message); ss.disabled = false; ss.textContent = "📤 SEND SLIP"; }
+    };
+  } else {
+    body.innerHTML = `<div class="panel"><h3>💳 PayPal or Debit / Credit card</h3>
+<p>PayPal page open aagum. PayPal account illanaa <b>"Pay with Debit or Credit Card"</b> select pannunga. Pay pannadhum premium thaanaave unlock aagum.</p>
+<button class="btn big" id="ppGo" style="background:#ffc439;color:#111;margin-top:8px">Pay $${p.usd} with PayPal / Card</button>
+<p class="mini" style="text-align:center">Pay panni app-ku thirumba vaanga — thaanaave check aagum.</p></div>`;
+    $("#ppGo").onclick = async () => {
+      const g = $("#ppGo"); g.disabled = true; g.textContent = "Opening PayPal…"; SFX.tap();
+      try { const d = await fn({ action: "pp_create", uid: S.uid }); if (NATIVE) FFS.openUrl(d.approve_url); else window.open(d.approve_url, "_blank"); g.textContent = "Pay panniteenga-naa app thaanaave unlock aagum ✅"; }
+      catch (e) { toast("PayPal start aagala. Bank transfer try pannunga."); g.disabled = false; g.textContent = "Pay $" + p.usd + " with PayPal / Card"; }
+    };
+  }
+  $$(".ptabs button", sh).forEach(t => t.onclick = () => { payMode = t.dataset.m; SFX.tap(); openPay(); });
+  $("#payX").onclick = closePay;
+  sh.classList.remove("hidden"); requestAnimationFrame(() => sh.classList.add("on"));
+}
+function closePay() { const sh = $("#paySheet"); if (!sh) return; sh.classList.remove("on"); setTimeout(() => sh.classList.add("hidden"), 250); }
+function shrinkImg(f) {
+  return new Promise((res, rej) => { const i = new Image(); i.onload = () => { const s = Math.min(1, 1400 / Math.max(i.width, i.height)); const c = document.createElement("canvas"); c.width = i.width * s; c.height = i.height * s; c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", .78)); }; i.onerror = rej; i.src = URL.createObjectURL(f); });
 }
 
 // ---------------- boot ----------------
@@ -436,7 +540,11 @@ function boot() {
     $("#startBtn").onclick = () => { ac(); SFX.power(); show("main"); renderAll(); openTab("sensi"); };
     loadConfig().then(() => { if (current === "main") renderAll(); });
   }
+  S.device = S.device || readDevice();
+  syncUser(true).then(() => { if (current === "main") renderAll(); });
+  window.ffsResume = () => syncUser(false).then(d => { if (d && current === "main") renderAll(); });
   window.ffsBack = () => {
+    if (!$("#paySheet").classList.contains("hidden")) { closePay(); return true; }
     if (current === "main") { const act = $(".tab.active").dataset.p; if (act !== "sensi") { openTab("sensi"); return true; } return false; }
     if (current === "setup") { show("splash"); return true; }
     if (current === "scan") return true;

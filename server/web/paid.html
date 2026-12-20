@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FF Sensitive — Payment</title>
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#3a1204,#050202);font-family:system-ui,sans-serif;color:#ffe9d6;text-align:center;padding:24px}
+.box{max-width:360px}.ic{font-size:64px}h1{color:#ffb000;font-size:24px;margin:10px 0}p{color:#d9b9a0;line-height:1.5}
+a.btn{display:block;margin-top:22px;padding:15px;border-radius:14px;background:linear-gradient(135deg,#ff4d00,#ffb300);color:#1a0600;font-weight:800;text-decoration:none}
+.spin{width:46px;height:46px;border:4px solid #ff8a0044;border-top-color:#ffb000;border-radius:50%;margin:0 auto;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}</style></head>
+<body><div class="box" id="box"><div class="spin"></div><h1>Payment check pannurom…</h1><p>Indha page-a close pannaadheenga.</p></div>
+<script>
+const FN="https://ntabqyjhrfhjybzuuzem.supabase.co/functions/v1/ffs-api",PK="sb_publishable_w4ThDCkjCDMtYe5PVfDGvQ_gXJZxQ5j";
+const q=new URLSearchParams(location.search),uid=q.get("uid")||"",order=q.get("token")||"";
+const back='<a class="btn" href="intent://open#Intent;scheme=ffsensitive;package=com.zhcreative.ffsensitive;end">🎮 FF Sensitive-ku thirumba po</a>';
+const show=(ic,t,p)=>document.getElementById("box").innerHTML=`<div class="ic">${ic}</div><h1>${t}</h1><p>${p}</p>${back}`;
+(async()=>{
+ if(q.get("cancel")){show("❌","Payment cancel aayiduchu","Edhuvum charge aagala. App-la thirumba try pannalaam.");return}
+ try{const r=await fetch(FN,{method:"POST",headers:{apikey:PK,"content-type":"application/json"},body:JSON.stringify({action:"pp_capture",uid,order})});const d=await r.json();
+  if(r.ok&&d.ok){const until=d.premium_until?new Date(d.premium_until).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"";show("👑","Premium unlocked! 🔥","Thank you! Unga premium "+until+" varaikkum active. App-ku thirumba ponga.")}
+  else show("⚠️","Payment confirm aagala",(d.error||"")+"<br>Panam cut aagirundhaa, WhatsApp +94756633688-ku PayPal receipt anuppunga.")}
+ catch(e){show("⚠️","Network problem","Konjam neram kazhichu indha page-a refresh pannunga.")}
+})();
+</script></body></html>

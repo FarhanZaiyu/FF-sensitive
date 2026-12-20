@@ -16,6 +16,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -23,6 +25,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.webkit.WebViewAssetLoader
 import com.google.android.gms.ads.AdRequest
@@ -35,6 +38,11 @@ import java.io.File
 class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private var adView: AdView? = null
+    private var adHolderView: View? = null
+    private var fileCb: ValueCallback<Array<Uri>>? = null
+    private val pickImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        fileCb?.onReceiveValue(if (uri != null) arrayOf(uri) else null); fileCb = null
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,6 +57,8 @@ class MainActivity : AppCompatActivity() {
         val adHolder = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
         root.addView(adHolder, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         setContentView(root)
+        adHolderView = adHolder
+        if (getSharedPreferences("ffs", MODE_PRIVATE).getBoolean("premium", false)) adHolder.visibility = View.GONE
 
         try {
             MobileAds.initialize(this) {}
@@ -78,6 +88,12 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
         }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+                fileCb?.onReceiveValue(null); fileCb = cb
+                pickImage.launch("image/*"); return true
+            }
+        }
         web.addJavascriptInterface(Bridge(), "FFS")
         web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
 
@@ -91,7 +107,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() { adView?.pause(); web.onPause(); super.onPause() }
-    override fun onResume() { super.onResume(); web.onResume(); adView?.resume() }
+    override fun onResume() { super.onResume(); web.onResume(); adView?.resume(); web.evaluateJavascript("window.ffsResume && window.ffsResume()", null) }
     override fun onDestroy() { adView?.destroy(); web.destroy(); super.onDestroy() }
 
     inner class Bridge {
@@ -175,6 +191,29 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun configUrl(): String = BuildConfig.CONFIG_URL
+
+        @JavascriptInterface
+        fun uid(): String {
+            val sp = getSharedPreferences("ffs", MODE_PRIVATE)
+            var id = sp.getString("uid", null)
+            if (id == null || !id.matches(Regex("[a-f0-9]{32}"))) {
+                id = java.util.UUID.randomUUID().toString().replace("-", "")
+                sp.edit().putString("uid", id).apply()
+            }
+            return id
+        }
+
+        @JavascriptInterface
+        fun setPremium(on: Boolean) {
+            getSharedPreferences("ffs", MODE_PRIVATE).edit().putBoolean("premium", on).apply()
+            runOnUiThread { adHolderView?.visibility = if (on) View.GONE else View.VISIBLE }
+        }
+
+        @JavascriptInterface
+        fun openUrl(url: String) {
+            if (!url.startsWith("https://")) return
+            runOnUiThread { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {} }
+        }
 
         @JavascriptInterface
         fun version(): String = BuildConfig.VERSION_NAME
