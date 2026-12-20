@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "update_name": "Free Fire Dec 2026 update",
+  "updated_at": "2026-12-20",
+  "notice": "Puthu Free Fire update-ku etha sensitivity ready! 🔥",
+  "max": 100,
+  "tiers": {
+    "low":  { "label": "Budget phone",    "general": 98, "red_dot": 94, "scope2x": 90, "scope4x": 85, "sniper": 58, "free_look": 72 },
+    "mid":  { "label": "Mid-range phone", "general": 94, "red_dot": 90, "scope2x": 85, "scope4x": 80, "sniper": 52, "free_look": 68 },
+    "high": { "label": "Flagship phone",  "general": 88, "red_dot": 82, "scope2x": 76, "scope4x": 70, "sniper": 45, "free_look": 62 }
+  },
+  "styles": {
+    "rush":     { "label": "Rush (close fight)", "general": 3, "red_dot": 4, "scope2x": 2, "scope4x": 0, "sniper": -3, "free_look": 2 },
+    "balanced": { "label": "Balanced",           "general": 0, "red_dot": 0, "scope2x": 0, "scope4x": 0, "sniper": 0, "free_look": 0 },
+    "sniper":   { "label": "Sniper (long range)", "general": -3, "red_dot": -2, "scope2x": 0, "scope4x": 3, "sniper": 6, "free_look": -2 }
+  },
+  "fingers": {
+    "2": { "general": 2, "red_dot": 2, "fire_button": 58 },
+    "3": { "general": 0, "red_dot": 0, "fire_button": 52 },
+    "4": { "general": -2, "red_dot": -1, "fire_button": 46 }
+  },
+  "game_settings": {
+    "low":  { "graphics": "Smooth", "fps": "High", "shadow": "Off", "high_res": "Off", "aim_precision": "Precise", "auto_pickup": "On", "quick_switch": "On", "vibration": "Off" },
+    "mid":  { "graphics": "Smooth", "fps": "High", "shadow": "Off", "high_res": "Off", "aim_precision": "Precise", "auto_pickup": "On", "quick_switch": "On", "vibration": "Off" },
+    "high": { "graphics": "Standard", "fps": "Ultra", "shadow": "On", "high_res": "Off", "aim_precision": "Precise", "auto_pickup": "On", "quick_switch": "On", "vibration": "Off" }
+  },
+  "hud": [],
+  "tips": [
+    { "title": "Drag headshot", "text": "Enemy body-la crosshair vachi, fire button-a press panni udane mela (thalai pakkam) chinna swipe pannunga. Romba mela pona sensitivity 5 kammi pannunga." },
+    { "title": "Daily 10 minute warm-up", "text": "Training ground: 3 min dummy headshot, 3 min moving target, 2 min scope practice, 2 min jump + shoot." },
+    { "title": "Settings maathaadheenga", "text": "Oru sensitivity-la kuraindhadhu 3-4 naal practice pannunga. Adikkadi maathina muscle memory varaadhu." },
+    { "title": "Ping kammi panna", "text": "Match munnadi background apps close pannunga, WiFi irundha adhu use pannunga, phone charge-la vachi vilayaadaadheenga (heat aagum)." },
+    { "title": "Phone heat", "text": "Long session-ku battery saver off, brightness konjam kammi, case-a kazhatti vilayaadunga. Heat aana FPS drop aagum." }
+  ]
+}

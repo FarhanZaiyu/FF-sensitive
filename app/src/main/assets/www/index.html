@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>FF Sensitive</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<canvas id="bg3d"></canvas>
+<div id="vignette"></div>
+
+<!-- SPLASH -->
+<section id="s-splash" class="screen active">
+  <div class="splash-in">
+    <div class="logo-wrap"><img src="img/logo.jpg" alt="FF Sensitive logo" class="logo"></div>
+    <h1 class="title">FF <span>SENSITIVE</span></h1>
+    <p class="by">by <b>M.A.M Farhan</b></p>
+    <p class="tag">Phone scan → perfect sensitivity, settings &amp; HUD codes</p>
+    <button class="btn fire big" id="startBtn"><span>⚡ START SCAN</span></button>
+    <p class="mini" id="splashUpd"></p>
+  </div>
+  <p class="foot">The ZH Creative · Not affiliated with Garena or Free Fire</p>
+</section>
+
+<!-- SCAN -->
+<section id="s-scan" class="screen">
+  <div class="scan-top">
+    <div class="radar"><div class="sweep"></div><div class="rcross"></div></div>
+    <div class="scan-title glitch" data-t="SCANNING DEVICE">SCANNING DEVICE</div>
+  </div>
+  <div class="term" id="term"></div>
+  <div class="pbar"><div id="pfill"></div><span id="ppct">0%</span></div>
+  <div class="granted hidden" id="granted">SENSI READY</div>
+</section>
+
+<!-- SETUP -->
+<section id="s-setup" class="screen">
+  <header class="hdr"><h2>Unga play style</h2><p id="devLine" class="mini"></p></header>
+  <div class="wrap">
+    <h3 class="lbl">🎯 Style</h3>
+    <div class="cards3" id="styleCards">
+      <button class="card3d" data-v="rush"><i>💥</i><b>RUSH</b><small>Close fight</small></button>
+      <button class="card3d sel" data-v="balanced"><i>⚖️</i><b>BALANCED</b><small>Ellaa range</small></button>
+      <button class="card3d" data-v="sniper"><i>🎯</i><b>SNIPER</b><small>Long range</small></button>
+    </div>
+    <h3 class="lbl">✋ Fingers</h3>
+    <div class="cards3" id="fingerCards">
+      <button class="card3d" data-v="2"><i>✌️</i><b>2</b><small>Fingers</small></button>
+      <button class="card3d" data-v="3"><i>🤟</i><b>3</b><small>Fingers</small></button>
+      <button class="card3d sel" data-v="4"><i>🖐️</i><b>4</b><small>Fingers</small></button>
+    </div>
+    <h3 class="lbl">🎮 Game</h3>
+    <div class="cards2" id="gameCards">
+      <button class="card3d sel" data-v="ff"><b>FREE FIRE</b></button>
+      <button class="card3d" data-v="max"><b>FF MAX</b></button>
+    </div>
+    <button class="btn fire big" id="genBtn"><span>🔥 GENERATE SENSI</span></button>
+  </div>
+</section>
+
+<!-- MAIN -->
+<section id="s-main" class="screen">
+  <div class="topbar">
+    <img src="img/logo.jpg" class="tlogo" alt="">
+    <div><b>FF SENSITIVE</b><small id="topDev"></small></div>
+    <button class="icon" id="soundBtn" aria-label="Sound">🔊</button>
+  </div>
+  <div class="notice hidden" id="notice"></div>
+  <div class="pages">
+    <div class="page active" id="p-sensi"></div>
+    <div class="page" id="p-settings"></div>
+    <div class="page" id="p-hud"></div>
+    <div class="page" id="p-train"></div>
+    <div class="page" id="p-about"></div>
+  </div>
+  <nav class="tabs">
+    <button class="tab active" data-p="sensi"><i>🎯</i>Sensi</button>
+    <button class="tab" data-p="settings"><i>⚙️</i>Settings</button>
+    <button class="tab" data-p="hud"><i>🕹️</i>HUD</button>
+    <button class="tab" data-p="train"><i>🏋️</i>Training</button>
+    <button class="tab" data-p="about"><i>👤</i>About</button>
+  </nav>
+</section>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/default-config.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
