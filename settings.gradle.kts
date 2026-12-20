@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "FF-Sensitive"
-include(":app")
+include(":app", ":admin")
