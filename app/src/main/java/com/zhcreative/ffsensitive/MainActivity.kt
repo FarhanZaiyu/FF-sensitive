@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -27,6 +28,7 @@ import android.widget.LinearLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
@@ -34,6 +36,8 @@ import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.MobileAds
 import org.json.JSONObject
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
@@ -107,7 +111,89 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() { adView?.pause(); web.onPause(); super.onPause() }
-    override fun onResume() { super.onResume(); web.onResume(); adView?.resume(); web.evaluateJavascript("window.ffsResume && window.ffsResume()", null) }
+    override fun onResume() {
+        super.onResume(); web.onResume(); adView?.resume(); web.evaluateJavascript("window.ffsResume && window.ffsResume()", null)
+        if (waitingInstallPerm) {
+            waitingInstallPerm = false
+            if (canInstall()) promptInstall() else updEvent("perm_denied", 0)
+        }
+    }
+
+    // ---------------- in-app update (APK from this repo's GitHub releases) ----------------
+    @Volatile private var downloading = false
+    private var pendingApk: File? = null
+    private var waitingInstallPerm = false
+
+    private fun updEvent(state: String, p: Int, msg: String = "") = runOnUiThread {
+        web.evaluateJavascript("window.ffsUpd && window.ffsUpd(${JSONObject.quote(state)},$p,${JSONObject.quote(msg)})", null)
+    }
+
+    private fun canInstall(): Boolean = Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()
+
+    private fun downloadUpdate(url: String) {
+        if (!url.lowercase().startsWith(UPDATE_PREFIX) || !url.endsWith(".apk")) { updEvent("error", 0, "bad link"); return }
+        if (downloading) return
+        downloading = true
+        Thread {
+            try {
+                val dir = File(cacheDir, "updates").apply { mkdirs() }
+                dir.listFiles()?.forEach { it.delete() }
+                val f = File(dir, "update.apk")
+                var u = url; var hops = 0
+                var conn: HttpURLConnection
+                while (true) {
+                    conn = URL(u).openConnection() as HttpURLConnection
+                    conn.instanceFollowRedirects = false
+                    conn.connectTimeout = 15000; conn.readTimeout = 30000
+                    val code = conn.responseCode
+                    if (code in 300..399) {
+                        u = conn.getHeaderField("Location") ?: throw Exception("redirect")
+                        conn.disconnect()
+                        if (!u.startsWith("https://") || ++hops > 6) throw Exception("redirect")
+                        continue
+                    }
+                    if (code != 200) throw Exception("HTTP $code")
+                    break
+                }
+                val total = conn.contentLengthLong
+                var done = 0L; var last = -1
+                conn.inputStream.use { inp ->
+                    f.outputStream().use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = inp.read(buf); if (n < 0) break
+                            out.write(buf, 0, n); done += n
+                            val pct = if (total > 0) (done * 100 / total).toInt() else -1
+                            if (pct != last && (pct < 0 || pct - last >= 2)) { last = pct; updEvent("progress", pct) }
+                        }
+                    }
+                }
+                conn.disconnect()
+                if (f.length() < 100_000) throw Exception("file too small")
+                pendingApk = f
+                runOnUiThread { promptInstall() }
+            } catch (e: Exception) {
+                updEvent("error", 0, e.message ?: "download failed")
+            } finally { downloading = false }
+        }.start()
+    }
+
+    private fun promptInstall() {
+        val f = pendingApk ?: return
+        if (!canInstall()) {
+            waitingInstallPerm = true
+            updEvent("need_perm", 100)
+            try { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) }
+            catch (_: Exception) { waitingInstallPerm = false; updEvent("perm_denied", 0) }
+            return
+        }
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.updates", f)
+            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+            updEvent("installing", 100)
+        } catch (e: Exception) { updEvent("error", 0, e.message ?: "install failed") }
+    }
     override fun onDestroy() { adView?.destroy(); web.destroy(); super.onDestroy() }
 
     inner class Bridge {
@@ -217,6 +303,15 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun version(): String = BuildConfig.VERSION_NAME
+
+        @JavascriptInterface
+        fun versionCode(): Int = BuildConfig.VERSION_CODE
+
+        @JavascriptInterface
+        fun installUpdate(url: String) = downloadUpdate(url)
+
+        @JavascriptInterface
+        fun retryInstall() = runOnUiThread { if (pendingApk != null) promptInstall() }
     }
 
     private fun isInstalled(pkg: String): Boolean = try {
@@ -224,4 +319,6 @@ class MainActivity : AppCompatActivity() {
         else @Suppress("DEPRECATION") packageManager.getPackageInfo(pkg, 0)
         true
     } catch (_: Exception) { false }
+
+    companion object { const val UPDATE_PREFIX = "https://github.com/farhanzaiyu/ff-sensitive/releases/download/" }
 }

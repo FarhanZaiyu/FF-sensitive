@@ -168,3 +168,5 @@ body.lite .panel{backdrop-filter:none;background:rgba(26,12,6,.92)}
 .cal{position:relative;height:250px;margin:10px 0;border:1px solid var(--line);border-radius:14px;background:#0d0603;overflow:hidden;touch-action:none}
 .cal canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .calmsg{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-family:Orb;font-size:12px;color:#ffd9a8;pointer-events:none}
+.updbar{height:10px;border-radius:6px;background:#2a1710;overflow:hidden;margin:12px 4px 6px}
+.updbar>div{height:100%;width:0;background:linear-gradient(90deg,#ff2a00,#ff8a00,#ffd23f);transition:width .3s}

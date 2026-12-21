@@ -594,6 +594,51 @@ function shrinkImg(f) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => { const s = Math.min(1, 1400 / Math.max(i.width, i.height)); const c = document.createElement("canvas"); c.width = i.width * s; c.height = i.height * s; c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", .78)); }; i.onerror = rej; i.src = URL.createObjectURL(f); });
 }
 
+// ---------------- app update (checks GitHub releases on open) ----------------
+const REL_API = "https://api.github.com/repos/FarhanZaiyu/FF-Sensitive/releases/latest";
+const upd = { open: false, force: false, busy: false };
+async function checkUpdate() {
+  if (!NATIVE || typeof FFS.versionCode !== "function") return;
+  let cur = 0; try { cur = +FFS.versionCode(); } catch { return; }
+  let rel;
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 8000);
+    const r = await fetch(REL_API, { cache: "no-store", signal: ctl.signal, headers: { accept: "application/vnd.github+json" } });
+    if (!r.ok) return; rel = await r.json();
+  } catch { return; }
+  const latest = +((String(rel.tag_name || "").match(/(\d+)$/) || [])[1] || 0);
+  const asset = (rel.assets || []).find(a => /^FF-Sensitive-v[\d.]+\.apk$/i.test(a.name || ""));
+  if (!latest || !asset || latest <= cur) return;
+  const u = Object.assign({ force: false, min_build: 0, notes: "" }, S.cfg.update || {});
+  upd.force = !!u.force || cur < (+u.min_build || 0);
+  const mb = asset.size ? (asset.size / 1048576).toFixed(1) + " MB" : "";
+  const sh = $("#updSheet");
+  sh.innerHTML = `<div class="sheet upd"><div class="crown">🚀</div><h2>Puthu update vandhirukku!</h2>
+<p class="mini">v1.0.${cur} → <b style="color:var(--fire2)">v1.0.${latest}</b>${mb ? " · " + mb : ""}</p>
+<div class="panel"><p>${esc(u.notes || "Puthu sensi, fixes & features. Best result-ku ippave update pannunga 🔥")}</p>${upd.force ? `<p class="mini" style="color:#ff6a4d">⚠️ Indha update kandippa venum. Update pannaama app use panna mudiyaadhu.</p>` : ""}</div>
+<div class="updbar hidden" id="updBar"><div id="updFill"></div></div><p class="mini" id="updMsg" style="text-align:center"></p>
+<div class="btnrow" style="justify-content:center"><button class="btn fire" id="updGo">⬇ UPDATE NOW</button>${upd.force ? "" : `<button class="btn ghost" id="updLater">Later</button>`}</div></div>`;
+  sh.classList.remove("hidden"); requestAnimationFrame(() => sh.classList.add("on")); upd.open = true;
+  SFX.power(); vib(50);
+  $("#updGo").onclick = () => {
+    if (upd.busy) { try { FFS.retryInstall(); } catch {} return; }
+    SFX.tap(); upd.busy = true; $("#updGo").textContent = "⏳ Downloading...";
+    $("#updBar").classList.remove("hidden"); $("#updMsg").textContent = "Download aagudhu... app-a close pannaadheenga";
+    try { FFS.installUpdate(asset.browser_download_url); } catch { window.ffsUpd("error", 0, "bridge"); }
+  };
+  const later = $("#updLater"); if (later) later.onclick = () => { SFX.tap(); closeUpd(); };
+}
+function closeUpd() { const sh = $("#updSheet"); upd.open = false; sh.classList.remove("on"); setTimeout(() => sh.classList.add("hidden"), 250); }
+window.ffsUpd = (state, p, msg) => {
+  const go = $("#updGo"), m = $("#updMsg"), f = $("#updFill");
+  if (!go) return;
+  if (state === "progress") { if (p >= 0) { f.style.width = p + "%"; go.textContent = `⏳ ${p}%`; } }
+  else if (state === "need_perm") { m.innerHTML = "Settings-la <b>\"Allow from this source\"</b> ON pannitu back vaanga 👇"; go.textContent = "🔓 Permission kudunga"; }
+  else if (state === "perm_denied") { m.textContent = "Permission kudukkala. Install panna adhu venum — thirumba try pannunga."; go.textContent = "🔁 INSTALL"; }
+  else if (state === "installing") { f.style.width = "100%"; m.textContent = "Android install screen-la \"Update\" / \"Install\" amukkunga ✅"; go.textContent = "🔁 INSTALL AGAIN"; SFX.power(); }
+  else if (state === "error") { upd.busy = false; m.textContent = "Download fail aachu (" + (msg || "network") + "). Internet check panni thirumba try pannunga."; go.textContent = "🔁 RETRY"; }
+};
+
 // ---------------- boot ----------------
 function boot() {
   if (S.lite) document.body.classList.add("lite");
@@ -613,12 +658,13 @@ function boot() {
     S.device = readDevice(); S.tier = tierOf(S.device);
     $("#startBtn").querySelector("span").textContent = "🎯 OPEN MY SENSI";
     $("#startBtn").onclick = () => { ac(); SFX.power(); show("main"); renderAll(); openTab("sensi"); };
-    loadConfig().then(() => { if (current === "main") renderAll(); });
-  }
+    loadConfig().then(() => { if (current === "main") renderAll(); checkUpdate(); });
+  } else loadConfig().then(checkUpdate);
   S.device = S.device || readDevice();
   syncUser(true).then(() => { if (current === "main") renderAll(); });
   window.ffsResume = () => syncUser(false).then(d => { if (d && current === "main") renderAll(); });
   window.ffsBack = () => {
+    if (upd.open) { if (!upd.force) closeUpd(); return true; }
     if (!$("#paySheet").classList.contains("hidden")) { closePay(); return true; }
     if (current === "main") { const act = $(".tab.active").dataset.p; if (act !== "sensi") { openTab("sensi"); return true; } return false; }
     if (current === "setup") { show("splash"); return true; }

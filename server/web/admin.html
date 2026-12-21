@@ -65,6 +65,11 @@ small.uid{font-family:monospace;word-break:break-all;color:#c9a}
 </section>
 
 <section id="t-sensi" class="hide">
+ <div class="card"><h2>🚀 App update</h2>
+ <p style="font-size:13px;color:#ffcc99">Puthu APK GitHub-la build aanaa, users app open pannum bodhu "Update" popup auto-aa varum.</p>
+ <label>Update notes (popup-la kaattum)</label><input id="u_notes" placeholder="Eg: Puthu sensi + bug fixes">
+ <div class="big" style="margin-top:10px"><div><b id="forceState">-</b><br><small style="color:#ffcc99">ON = "Later" button illa, update pannaama app use panna mudiyaadhu.</small></div><button class="sw" id="forceSw" onclick="toggleForce()" aria-label="Force update on or off"></button></div>
+ <button onclick="save()">💾 Save</button></div>
  <div class="card"><h2>Update details</h2>
  <label>Update name</label><input id="update_name">
  <label>Notice (app home-la kaattum)</label><input id="notice">
@@ -99,7 +104,10 @@ if(store.get("ffs_admin_k")){$("key").value=store.get("ffs_admin_k");login()}
 function go(t){["home","orders","users","sensi"].forEach(x=>$("t-"+x).classList.toggle("hide",x!==t));document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.t===t));scrollTo(0,0);if(t==="orders")orders("pending");if(t==="users")premUsers();if(t==="home")stats()}
 async function stats(){try{const s=await fn({action:"admin_stats"});$("st_users").textContent=s.users;$("st_24").textContent=s.active_24h;$("st_7").textContent=s.active_7d;$("st_prem").textContent=s.premium;$("st_pend").textContent=s.pending}catch(e){toast(e.message)}}
 async function load(){cfg=await(await fetch("/config",{cache:"no-store"})).json();cfg.pricing=Object.assign({enabled:false,lkr:299,usd:3.99,days:7},cfg.pricing||{});cfg.bank=Object.assign({name:"Sampath Bank",holder:"A. M. Farhan",account:"112452964453"},cfg.bank||{});
- $("update_name").value=cfg.update_name||"";$("notice").value=cfg.notice||"";$("max").value=cfg.max||200;drawPrice();drawTiers();drawSettings();drawHud();drawTips()}
+ $("update_name").value=cfg.update_name||"";$("notice").value=cfg.notice||"";$("max").value=cfg.max||200;drawUpd();drawPrice();drawTiers();drawSettings();drawHud();drawTips()}
+function drawUpd(){cfg.update=Object.assign({force:false,min_build:0,notes:""},cfg.update||{});$("u_notes").value=cfg.update.notes||"";$("forceSw").classList.toggle("on",!!cfg.update.force);$("forceState").textContent=cfg.update.force?"🔴 FORCE UPDATE ON":"⚪ Force update OFF"}
+function readUpd(){cfg.update=Object.assign({force:false,min_build:0,notes:""},cfg.update||{});cfg.update.notes=$("u_notes").value.trim()}
+async function toggleForce(){readUpd();const on=!cfg.update.force;if(!confirm(on?"Force update ON pannanumaa? Pazhaya app users update pannaama use panna mudiyaadhu.":"Force update OFF pannanumaa?"))return;cfg.update.force=on;drawUpd();await save()}
 function drawPrice(){const p=cfg.pricing;$("priceSw").classList.toggle("on",!!p.enabled);$("priceState").textContent=p.enabled?"🟢 PRICE ON":"⚪ PRICE OFF (free)";$("p_lkr").value=p.lkr;$("p_usd").value=p.usd;$("p_days").value=p.days;$("b_name").value=cfg.bank.name;$("b_holder").value=cfg.bank.holder;$("b_acc").value=cfg.bank.account}
 function readPrice(){cfg.pricing.lkr=+$("p_lkr").value||299;cfg.pricing.usd=+(+$("p_usd").value||3.99).toFixed(2);cfg.pricing.days=Math.max(1,+$("p_days").value||7);cfg.bank={name:$("b_name").value.trim(),holder:$("b_holder").value.trim(),account:$("b_acc").value.trim()}}
 async function togglePrice(){readPrice();const on=!cfg.pricing.enabled;if(!confirm(on?"Price ON pannanumaa? Premium features lock aagum.":"Price OFF pannanumaa? Ellaam free aagidum."))return;cfg.pricing.enabled=on;if(on&&!cfg.notice)cfg.notice="Premium ippo available 🔥";await save(true);drawPrice()}
@@ -123,5 +131,5 @@ function drawHud(){$("huds").innerHTML=cfg.hud.length?cfg.hud.map((h,i)=>'<div c
 async function addHud(){const name=$("h_name").value.trim(),code=$("h_code").value.trim();if(!name||!code)return toast("Name + code venum");let img="";const f=$("h_img").files[0];if(f){try{img=(await api("/api/hud-image",await shrink(f),true)).url}catch(e){return toast(e.message)}}cfg.hud.unshift({id:Date.now().toString(36),name,fingers:+$("h_f").value,style:$("h_s").value,code,img});$("h_name").value=$("h_code").value="";$("h_img").value="";drawHud();toast("Added — Save pannunga")}
 function shrink(f){return new Promise(r=>{const i=new Image();i.onload=()=>{const s=Math.min(1,1280/Math.max(i.width,i.height));const c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);c.toBlob(r,"image/jpeg",.8)};i.src=URL.createObjectURL(f)})}
 function drawTips(){$("tips").innerHTML=cfg.tips.map((t,i)=>'<div class="hud"><input value="'+esc(t.title)+'" placeholder="Title" onchange="cfg.tips['+i+'].title=this.value"><textarea rows="2" onchange="cfg.tips['+i+'].text=this.value">'+esc(t.text)+'</textarea><button class="sec" onclick="cfg.tips.splice('+i+',1);drawTips()">Delete</button></div>').join("")}
-async function save(quiet){cfg.update_name=$("update_name").value;cfg.notice=$("notice").value;cfg.max=+$("max").value||200;try{const d=await api("/api/config",cfg);cfg.version=d.version;toast("Saved ✅ — ellaa apps-layum update aagum")}catch(e){toast(e.message)}}
+async function save(quiet){cfg.update_name=$("update_name").value;cfg.notice=$("notice").value;cfg.max=+$("max").value||200;readUpd();try{const d=await api("/api/config",cfg);cfg.version=d.version;toast("Saved ✅ — ellaa apps-layum update aagum")}catch(e){toast(e.message)}}
 </script></body></html>
