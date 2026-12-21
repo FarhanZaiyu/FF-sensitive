@@ -1,4 +1,5 @@
-// FF Sensitive — premium API (users, weekly premium, bank-slip orders, PayPal + card, admin unlock).
+// FF Sensitive — premium API (users, weekly premium, bank-slip orders, PayPal + card, admin unlock)
+// + community HUD codes (users submit, admin approves, copy counter).
 // Deployed as Supabase edge function "ffs-api" (verify_jwt off: the app has no login; admin calls are checked
 // against the FF Sensitive config server's admin key). Uses the same PayPal secrets as ZH Invites.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -42,6 +43,9 @@ async function userRow(uid: string) {
   return data;
 }
 const active = (u: { premium_until?: string | null } | null) => !!u?.premium_until && new Date(u.premium_until).getTime() > Date.now();
+const HUD_STYLES = ["rush", "balanced", "sniper", "pro"];
+const hudImg = (p: string | null) => p ? db.storage.from("ffs-huds").getPublicUrl(p).data.publicUrl : null;
+const hudOut = (h: any) => ({ id: h.id, name: h.name, fingers: h.fingers, style: h.style, code: h.code, img: hudImg(h.img_path), copies: h.copies, created_at: h.created_at, status: h.status, model: h.ffs_users?.model ?? null });
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -122,6 +126,45 @@ Deno.serve(async (req) => {
       return json({ ok: true, premium_until: u?.premium_until });
     }
 
+    // ---------- community HUD ----------
+    if (action === "hud_list") {
+      const { data } = await db.from("ffs_huds").select("*").eq("status", "approved").order("copies", { ascending: false }).order("created_at", { ascending: false }).limit(150);
+      return json({ huds: (data ?? []).map(hudOut) });
+    }
+    if (action === "hud_copy") {
+      const id = Number(b.id);
+      if (!Number.isInteger(id) || id <= 0) return json({ error: "Bad id" }, 400);
+      const { data } = await db.rpc("ffs_hud_copy", { p_id: id });
+      return json({ ok: true, copies: data ?? null });
+    }
+    if (action === "hud_submit") {
+      const uid = String(b.uid ?? "");
+      if (!UID.test(uid) || !(await userRow(uid))) return json({ error: "Bad uid" }, 400);
+      const name = String(b.name ?? "").trim().slice(0, 50), code = String(b.code ?? "").trim();
+      const fingers = Number(b.fingers), style = HUD_STYLES.includes(String(b.style)) ? String(b.style) : "balanced";
+      if (name.length < 2) return json({ error: "HUD-ku oru peyar venum" }, 400);
+      if (code.length < 4 || code.length > 3000) return json({ error: "HUD code sariyaa illa" }, 400);
+      if (![2, 3, 4, 5, 6].includes(fingers)) return json({ error: "Fingers 2-6" }, 400);
+      const { count } = await db.from("ffs_huds").select("id", { count: "exact", head: true }).eq("uid", uid).eq("status", "pending");
+      if ((count ?? 0) >= 3) return json({ error: "Munnadi anuppina HUD check aagitu irukku. Konjam wait pannunga." }, 429);
+      const { data: dup } = await db.from("ffs_huds").select("id").eq("code", code).neq("status", "rejected").limit(1);
+      if (dup?.length) return json({ error: "Indha HUD code already irukku 👍" }, 409);
+      let img_path: string | null = null;
+      const img = String(b.img ?? "");
+      if (img) {
+        const m = img.match(/^data:image\/(jpeg|png|webp);base64,(.+)$/);
+        if (!m) return json({ error: "Screenshot format sari illa" }, 400);
+        const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+        if (bytes.length > 1_500_000) return json({ error: "Screenshot romba periyadhu" }, 400);
+        img_path = crypto.randomUUID() + "." + (m[1] === "jpeg" ? "jpg" : m[1]);
+        const up = await db.storage.from("ffs-huds").upload(img_path, bytes, { contentType: "image/" + m[1] });
+        if (up.error) return json({ error: "Upload failed" }, 500);
+      }
+      const { error } = await db.from("ffs_huds").insert({ uid, name, fingers, style, code, img_path });
+      if (error) return json({ error: "Save failed" }, 500);
+      return json({ ok: true });
+    }
+
     // ---------- admin ----------
     if (action.startsWith("admin_")) {
       if (!(await isAdmin(req))) return json({ error: "Wrong admin key" }, 401);
@@ -136,6 +179,7 @@ Deno.serve(async (req) => {
           active_7d: await c(base().gte("last_seen", d7)),
           premium: await c(base().gt("premium_until", now)),
           pending: await c(db.from("ffs_orders").select("id", { count: "exact", head: true }).eq("status", "pending")),
+          huds_pending: await c(db.from("ffs_huds").select("id", { count: "exact", head: true }).eq("status", "pending")),
         });
       }
       if (action === "admin_orders") {
@@ -175,6 +219,43 @@ Deno.serve(async (req) => {
         await db.from("ffs_orders").insert({ uid, method: "admin", status: "approved", days, decided_at: now });
         const r = await db.rpc("ffs_extend", { p_uid: uid, p_days: days });
         return json({ ok: true, premium_until: r.data });
+      }
+      if (action === "admin_huds") {
+        const st = ["pending", "approved", "rejected"].includes(String(b.status)) ? String(b.status) : "pending";
+        const { data } = await db.from("ffs_huds").select("*, ffs_users(model)").eq("status", st).order("created_at", { ascending: false }).limit(100);
+        return json({ huds: (data ?? []).map(hudOut) });
+      }
+      if (action === "admin_hud_decide") {
+        const id = Number(b.id), approve = !!b.approve;
+        const { data: h } = await db.from("ffs_huds").select("id,status").eq("id", id).maybeSingle();
+        if (!h) return json({ error: "HUD not found" }, 404);
+        await db.from("ffs_huds").update({ status: approve ? "approved" : "rejected", decided_at: now }).eq("id", id);
+        return json({ ok: true });
+      }
+      if (action === "admin_hud_delete") {
+        const id = Number(b.id);
+        const { data: h } = await db.from("ffs_huds").select("id,img_path").eq("id", id).maybeSingle();
+        if (!h) return json({ error: "HUD not found" }, 404);
+        if (h.img_path) await db.storage.from("ffs-huds").remove([h.img_path]);
+        await db.from("ffs_huds").delete().eq("id", id);
+        return json({ ok: true });
+      }
+      if (action === "admin_hud_add") {
+        const name = String(b.name ?? "").trim().slice(0, 50), code = String(b.code ?? "").trim();
+        const fingers = Number(b.fingers), style = HUD_STYLES.includes(String(b.style)) ? String(b.style) : "balanced";
+        if (name.length < 2 || code.length < 4 || code.length > 3000 || ![2, 3, 4, 5, 6].includes(fingers)) return json({ error: "Name, code, fingers check pannunga" }, 400);
+        let img_path: string | null = null;
+        const img = String(b.img ?? "");
+        if (img) {
+          const m = img.match(/^data:image\/(jpeg|png|webp);base64,(.+)$/);
+          if (!m) return json({ error: "Screenshot format sari illa" }, 400);
+          const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+          img_path = crypto.randomUUID() + "." + (m[1] === "jpeg" ? "jpg" : m[1]);
+          const up = await db.storage.from("ffs-huds").upload(img_path, bytes, { contentType: "image/" + m[1] });
+          if (up.error) return json({ error: "Upload failed" }, 500);
+        }
+        await db.from("ffs_huds").insert({ name, fingers, style, code, img_path, status: "approved", decided_at: now });
+        return json({ ok: true });
       }
       if (action === "admin_lock") {
         const uid = String(b.uid ?? "");

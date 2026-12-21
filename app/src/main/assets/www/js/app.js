@@ -469,23 +469,65 @@ ${rows.map(([n, val]) => `<div class="srow"><span>${n}</span><b>${esc(val)}</b><
 <div class="panel"><h3>🔋 Lag illaama vilayaada</h3><p>• Battery saver OFF, background apps close<br>• WiFi irundha WiFi use pannunga<br>• Charge-la vachi vilayaadaadheenga (heat → FPS drop)<br>• Phone storage 2GB+ free vachirunga</p></div>`;
   $("#cpSet").onclick = () => copy(`⚙️ FF Settings (${S.device.model})\n` + rows.map(([n, v2]) => `${n}: ${v2}`).join("\n") + "\n— FF Sensitive by M.A.M Farhan", "Settings copied ✅");
 }
+// HUD codes: official ones from the config (admin) + community ones from the API (users submit, admin approves).
+S.huds = store.get("huds", []);
+S.hudForm = false;
+async function loadHuds() {
+  try { const d = await fn({ action: "hud_list" }); S.huds = d.huds || []; store.set("huds", S.huds); if ($(".tab.active")?.dataset.p === "hud") renderHud(); } catch {}
+}
+function allHuds() {
+  const off = (S.cfg.hud || []).map((h, i) => ({ ...h, key: "o" + (h.id || i), official: true, copies: null }));
+  const com = (S.huds || []).map(h => ({ ...h, key: "c" + h.id }));
+  const top = com.filter(h => h.copies >= 5).slice(0, 3).map(h => h.key);
+  return off.concat(com).map(h => ({ ...h, trending: top.includes(h.key) }));
+}
 function renderHud() {
   if (locked()) { $("#p-hud").innerHTML = LOCK_HTML("HUD codes"); bindPay($("#p-hud")); return; }
-  const all = S.cfg.hud || [], liked = store.get("liked", {});
+  const all = allHuds();
   const list = all.filter(h => S.hudFilter === "all" || String(h.fingers) === S.hudFilter || h.style === S.hudFilter);
+  const f = S.hudForm;
   $("#p-hud").innerHTML = `
-<div class="panel"><h3>🕹️ HUD codes</h3><p>Code copy panni: Free Fire → ⚙️ Settings → <b>Custom HUD</b> → import/paste. Udane unga buttons layout maaridum.</p></div>
-<div class="filters">${[["all", "All"], ["2", "2 Finger"], ["3", "3 Finger"], ["4", "4 Finger"], ["rush", "Rush"], ["sniper", "Sniper"], ["pro", "Pro"]].map(([k, n]) => `<button data-f="${k}" class="${S.hudFilter === k ? "on" : ""}">${n}</button>`).join("")}</div>
+<div class="panel"><h3>🕹️ Real HUD codes</h3><p>Ellaa codes-um real players Free Fire-la irundhu share pannadhu. Adhigam copy aanadhu mela varum.</p>
+<ol class="steps"><li>Pidicha HUD-la <b>📋 COPY CODE</b> amukkunga</li><li>Free Fire → ⚙️ Settings → <b>Controls</b> → <b>Custom HUD</b> open pannunga</li><li>HUD code / import option-la paste panni <b>Apply / Save</b> pannunga</li></ol></div>
+<div class="panel"><h3>📤 Unga HUD share pannunga</h3>
+${f ? `<label class="mini">HUD peyar</label><input class="inp" id="hfName" maxlength="50" placeholder="Eg: 4 finger rush pro">
+<div class="grid2"><div><label class="mini">Fingers</label><select class="inp" id="hfF">${[2, 3, 4, 5, 6].map(n => `<option ${n == S.fingers ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+<div><label class="mini">Style</label><select class="inp" id="hfS"><option value="rush">Rush</option><option value="balanced" selected>Balanced</option><option value="sniper">Sniper</option><option value="pro">Pro</option></select></div></div>
+<label class="mini">HUD code (Free Fire Custom HUD-la irundhu copy pannunga)</label><textarea class="inp" id="hfCode" rows="3"></textarea>
+<label class="mini">HUD screenshot (kandippa podunga — approve aaga easy)</label><input class="inp" id="hfImg" type="file" accept="image/*"><img id="hfPrev" class="hidden" style="width:100%;border-radius:10px;margin-top:6px" alt="">
+<div class="btnrow"><button class="btn fire sm" id="hfSend">📤 SUBMIT</button><button class="btn ghost" id="hfCancel">Cancel</button></div>
+<p class="mini">Admin check panni approve pannadhum ellaarukkum theriyum.</p>`
+  : `<p>Unga custom HUD-a ellaarum use pannattum! Code + screenshot anuppunga.</p><button class="btn fire sm" id="hfOpen">📤 SHARE MY HUD</button>`}</div>
+<div class="filters">${[["all", "All"], ["2", "2 Finger"], ["3", "3 Finger"], ["4", "4 Finger"], ["5", "5 Finger"], ["rush", "Rush"], ["sniper", "Sniper"], ["pro", "Pro"]].map(([k, n]) => `<button data-f="${k}" class="${S.hudFilter === k ? "on" : ""}">${n}</button>`).join("")}</div>
 ${list.length ? list.map((h, i) => `<div class="hudcard"><div class="in"><h3 style="font-family:Orb;font-size:14px;margin:0 0 8px;color:#ffb300">${esc(h.name)}</h3>
-${h.img ? `<img src="${esc(h.img)}" alt="HUD preview" loading="lazy">` : hudVisual(h.fingers)}
-<div><span class="chip">${esc(h.fingers)} finger</span><span class="chip">${esc(h.style)}</span></div>
+<div>${h.official ? `<span class="chip">✅ Official</span>` : ""}${h.trending ? `<span class="chip" style="background:#ff4d00;color:#fff">🔥 Trending</span>` : ""}</div>
+${h.img ? `<img src="${esc(h.img)}" alt="HUD screenshot" loading="lazy" data-zoom="${esc(h.img)}">` : hudVisual(h.fingers)}
+<div><span class="chip">${esc(h.fingers)} finger</span><span class="chip">${esc(h.style)}</span>${h.copies != null ? `<span class="chip">📋 ${h.copies} copies</span>` : ""}</div>
 <div class="code">${esc(h.code)}</div>
-<div class="btnrow"><button class="btn fire sm" data-copy="${i}">📋 COPY CODE</button><button class="btn ghost" data-like="${esc(h.id)}">${liked[h.id] ? "❤️ Liked" : "🤍 Like"}</button></div></div></div>`).join("")
-    : `<div class="panel empty">Indha category-la innum HUD codes varala. Seekiram update varum 🔥<br>Adhuvarai keezha irukka layout guide try pannunga 👇</div>`}
+<div class="btnrow"><button class="btn fire sm" data-copy="${i}">📋 COPY CODE</button></div></div></div>`).join("")
+    : `<div class="panel empty">Indha category-la innum HUD codes varala. Neenga muthal-aa unga HUD-a share pannunga 🔥<br>Adhuvarai keezha irukka layout guide try pannunga 👇</div>`}
 <div class="panel"><h3>📐 ${S.fingers}-finger layout guide</h3>${hudVisual(+S.fingers || 4)}<p>Fire button size: <b>${computeSensi().fire_button}%</b>. Scope button-a fire button-ku konjam mela vachaa quick scope easy.</p></div>`;
   $$("#p-hud .filters button").forEach(b => b.onclick = () => { S.hudFilter = b.dataset.f; SFX.tap(); renderHud(); });
-  $$("#p-hud [data-copy]").forEach(b => b.onclick = () => { const h = list[+b.dataset.copy]; copy(h.code, "HUD code copied ✅ Free Fire-la paste pannunga"); const card = b.closest(".in"); card.style.transform = "rotateY(360deg)"; setTimeout(() => card.style.transform = "", 600); });
-  $$("#p-hud [data-like]").forEach(b => b.onclick = () => { const l = store.get("liked", {}); l[b.dataset.like] = !l[b.dataset.like]; store.set("liked", l); SFX.tap(); vib(15); renderHud(); });
+  $$("#p-hud [data-copy]").forEach(b => b.onclick = () => {
+    const h = list[+b.dataset.copy]; copy(h.code, "HUD code copied ✅ Free Fire-la paste pannunga");
+    const card = b.closest(".in"); card.style.transform = "rotateY(360deg)"; setTimeout(() => card.style.transform = "", 600);
+    if (!h.official && h.id) { const done = store.get("hud_copied", {}); if (!done[h.id]) { done[h.id] = 1; store.set("hud_copied", done); fn({ action: "hud_copy", id: h.id }).catch(() => {}); } }
+  });
+  $$("#p-hud [data-zoom]").forEach(im => im.onclick = () => { if (NATIVE) { try { FFS.openUrl(im.dataset.zoom); } catch {} } else open(im.dataset.zoom, "_blank"); });
+  const op = $("#hfOpen"); if (op) op.onclick = () => { SFX.tap(); S.hudForm = true; renderHud(); };
+  const cn = $("#hfCancel"); if (cn) cn.onclick = () => { SFX.tap(); S.hudForm = false; renderHud(); };
+  let shot = "";
+  const fi = $("#hfImg"); if (fi) fi.onchange = async () => { const file = fi.files[0]; if (!file) return; try { shot = await shrinkImg(file); $("#hfPrev").src = shot; $("#hfPrev").classList.remove("hidden"); SFX.blip(); } catch { toast("Photo open aagala"); } };
+  const sd = $("#hfSend"); if (sd) sd.onclick = async () => {
+    const name = $("#hfName").value.trim(), code = $("#hfCode").value.trim();
+    if (name.length < 2) return toast("HUD-ku oru peyar kudunga");
+    if (code.length < 4) return toast("HUD code paste pannunga");
+    sd.disabled = true; sd.textContent = "⏳ Sending...";
+    try {
+      await fn({ action: "hud_submit", uid: S.uid, name, code, fingers: +$("#hfF").value, style: $("#hfS").value, img: shot });
+      S.hudForm = false; SFX.power(); vib(60); toast("✅ Anuppiyaachu! Admin approve pannadhum varum 🔥"); renderHud();
+    } catch (e) { sd.disabled = false; sd.textContent = "📤 SUBMIT"; toast(e.message); }
+  };
 }
 function renderTrain() {
   if (locked()) { $("#p-train").innerHTML = LOCK_HTML("Training"); bindPay($("#p-train")); return; }
@@ -661,7 +703,7 @@ function boot() {
     loadConfig().then(() => { if (current === "main") renderAll(); checkUpdate(); });
   } else loadConfig().then(checkUpdate);
   S.device = S.device || readDevice();
-  syncUser(true).then(() => { if (current === "main") renderAll(); });
+  syncUser(true).then(() => { if (current === "main") renderAll(); loadHuds(); });
   window.ffsResume = () => syncUser(false).then(d => { if (d && current === "main") renderAll(); });
   window.ffsBack = () => {
     if (upd.open) { if (!upd.force) closeUpd(); return true; }
