@@ -1,47 +1,47 @@
 {
-  "version": 1,
+  "version": 2,
   "update_name": "Free Fire Dec 2026 update",
-  "updated_at": "2026-12-20",
-  "notice": "Puthu Free Fire update-ku etha sensitivity ready! 🔥",
-  "max": 100,
+  "updated_at": "2026-12-21",
+  "notice": "Puthu 0-200 scale sensi ready! Game-la irukkura maadhiriye 🔥",
+  "max": 200,
   "tiers": {
     "low": {
       "label": "Budget phone",
-      "general": 98,
-      "red_dot": 94,
-      "scope2x": 90,
-      "scope4x": 85,
-      "sniper": 58,
-      "free_look": 72
+      "general": 196,
+      "red_dot": 188,
+      "scope2x": 180,
+      "scope4x": 170,
+      "sniper": 116,
+      "free_look": 144
     },
     "mid": {
       "label": "Mid-range phone",
-      "general": 94,
-      "red_dot": 90,
-      "scope2x": 85,
-      "scope4x": 80,
-      "sniper": 52,
-      "free_look": 68
+      "general": 188,
+      "red_dot": 180,
+      "scope2x": 170,
+      "scope4x": 160,
+      "sniper": 104,
+      "free_look": 136
     },
     "high": {
       "label": "Flagship phone",
-      "general": 88,
-      "red_dot": 82,
-      "scope2x": 76,
-      "scope4x": 70,
-      "sniper": 45,
-      "free_look": 62
+      "general": 176,
+      "red_dot": 164,
+      "scope2x": 152,
+      "scope4x": 140,
+      "sniper": 90,
+      "free_look": 124
     }
   },
   "styles": {
     "rush": {
       "label": "Rush (close fight)",
-      "general": 3,
-      "red_dot": 4,
-      "scope2x": 2,
+      "general": 6,
+      "red_dot": 8,
+      "scope2x": 4,
       "scope4x": 0,
-      "sniper": -3,
-      "free_look": 2
+      "sniper": -6,
+      "free_look": 4
     },
     "balanced": {
       "label": "Balanced",
@@ -54,18 +54,18 @@
     },
     "sniper": {
       "label": "Sniper (long range)",
-      "general": -3,
-      "red_dot": -2,
+      "general": -6,
+      "red_dot": -4,
       "scope2x": 0,
-      "scope4x": 3,
-      "sniper": 6,
-      "free_look": -2
+      "scope4x": 6,
+      "sniper": 12,
+      "free_look": -4
     }
   },
   "fingers": {
     "2": {
-      "general": 2,
-      "red_dot": 2,
+      "general": 4,
+      "red_dot": 4,
       "fire_button": 58
     },
     "3": {
@@ -74,8 +74,8 @@
       "fire_button": 52
     },
     "4": {
-      "general": -2,
-      "red_dot": -1,
+      "general": -4,
+      "red_dot": -2,
       "fire_button": 46
     }
   },
@@ -115,7 +115,7 @@
   "tips": [
     {
       "title": "Drag headshot",
-      "text": "Enemy body-la crosshair vachi, fire button-a press panni udane mela (thalai pakkam) chinna swipe pannunga. Romba mela pona sensitivity 5 kammi pannunga."
+      "text": "Enemy body-la crosshair vachi, fire button-a press panni udane mela (thalai pakkam) chinna swipe pannunga. Romba mela pona sensitivity 10 kammi pannunga."
     },
     {
       "title": "Daily 10 minute warm-up",
@@ -144,5 +144,6 @@
     "name": "Sampath Bank",
     "holder": "A. M. Farhan",
     "account": "112452964453"
-  }
+  },
+  "scale_note": "Free Fire sensitivity scale 0-200"
 }

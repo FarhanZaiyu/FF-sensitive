@@ -18,7 +18,7 @@ const S = {
   device: null, tier: "mid",
   style: store.get("style", "balanced"), fingers: String(store.get("fingers", "4")), game: store.get("game", "ff"),
   sound: store.get("sound", true), lite: store.get("lite", null), hudFilter: "all",
-  premium: store.get("premium", false), premiumUntil: store.get("premium_until", null), lastOrder: null,
+  calib: store.get("calib", 1), premium: store.get("premium", false), premiumUntil: store.get("premium_until", null), lastOrder: null,
 };
 const FN = "https://ntabqyjhrfhjybzuuzem.supabase.co/functions/v1/ffs-api", PK = "sb_publishable_w4ThDCkjCDMtYe5PVfDGvQ_gXJZxQ5j";
 S.uid = (() => { if (NATIVE) { try { return FFS.uid(); } catch {} } let u = store.get("uid", ""); if (!/^[a-f0-9]{32}$/.test(u)) { u = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join(""); store.set("uid", u); } return u; })();
@@ -108,11 +108,14 @@ async function loadConfig() {
     if (r.ok) { const c = await r.json(); if (c && c.tiers) { S.cfg = c; store.set("cfg", c); } }
   } catch {}
 }
-const KEYS = [["general", "General"], ["red_dot", "Red Dot"], ["scope2x", "2x Scope"], ["scope4x", "4x Scope"], ["sniper", "Sniper Scope"], ["free_look", "Free Look"]];
+const KEYS = [["general", "General"], ["red_dot", "Red Dot"], ["scope2x", "2x Scope"], ["scope4x", "4x Scope"], ["sniper", "Sniper Scope"], ["free_look", "Free Camera Button"]];
+// Free Fire uses a 0-200 slider. Older configs were written on a 0-100 scale; those get scaled up.
+const SCALE = 200;
 function computeSensi() {
-  const c = S.cfg, base = c.tiers[S.tier] || c.tiers.mid, st = (c.styles || {})[S.style] || {}, fg = (c.fingers || {})[S.fingers] || {}, max = c.max || 100;
+  const c = S.cfg, base = c.tiers[S.tier] || c.tiers.mid, st = (c.styles || {})[S.style] || {}, fg = (c.fingers || {})[S.fingers] || {};
+  const k2 = SCALE / Math.max(50, Math.min(SCALE, +c.max || 100)), cal = S.calib || 1;
   const out = {};
-  for (const [k] of KEYS) out[k] = Math.max(1, Math.min(max, Math.round((base[k] || 0) + (st[k] || 0) + (fg[k] || 0))));
+  for (const [k] of KEYS) out[k] = Math.max(1, Math.min(SCALE, Math.round(((base[k] || 0) + (st[k] || 0) + (fg[k] || 0)) * k2 * cal)));
   out.fire_button = fg.fire_button || 52;
   return out;
 }
@@ -300,7 +303,7 @@ const svgWrap = (w, h, body) => `<svg class="visual" viewBox="0 0 ${w} ${h}" xml
 <linearGradient id="gf" x1="0" x2="1"><stop offset="0" stop-color="#ff2a00"/><stop offset=".6" stop-color="#ff8a00"/><stop offset="1" stop-color="#ffd23f"/></linearGradient>
 <filter id="gl"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${body}</svg>`;
 function sensiVisual(v) {
-  const max = S.cfg.max || 100;
+  const max = SCALE;
   let rows = "";
   KEYS.forEach(([k, n], i) => {
     const y = 58 + i * 40, w = 210 * v[k] / max;
@@ -357,12 +360,16 @@ function renderSensi() {
   $("#p-sensi").innerHTML = `
 <div class="panel"><h3>🎯 Unga perfect sensi</h3>
 <div><span class="chip">${esc(c.tiers[S.tier].label)}</span><span class="chip">${esc((c.styles[S.style] || {}).label || S.style)}</span><span class="chip">${S.fingers} fingers</span><span class="chip">${gameName}</span></div>
-${KEYS.map(([k, n]) => `<div class="sbar"><div class="row"><span class="nm">${n}</span><span class="val" data-to="${v[k]}">0</span></div><div class="track"><div class="fill" data-w="${v[k] / (c.max || 100) * 100}"></div></div></div>`).join("")}
+${KEYS.map(([k, n]) => `<div class="sbar"><div class="row"><span class="nm">${n}</span><span class="val" data-to="${v[k]}">0</span></div><div class="track"><div class="fill" data-w="${v[k] / SCALE * 100}"></div></div></div>`).join("")}
 <div class="srow"><span>🔥 Fire button size</span><b>${v.fire_button}%</b></div>
 <div class="btnrow"><button class="btn fire sm" id="cpAll">📋 COPY ALL</button><button class="btn ghost" id="shareS">📤 Share</button></div>
 <div class="btnrow"><button class="btn ghost" id="reSetup">✏️ Style maathu</button><button class="btn ghost" id="openGame">🎮 ${gameName} open</button></div></div>
 <div class="panel"><h3>🖼️ Game-la ippadi set pannunga</h3>${sensiVisual(v)}${stepVisual()}
-<ol class="steps"><li>${gameName} open pannunga</li><li>Mela right corner <b>⚙️ Settings</b> tap pannunga</li><li><b>Sensitivity</b> tab-ku ponga</li><li>Mela irukka maadhiri ovvoru slider-ayum same number-ku set pannunga</li><li>Training ground-la 10 nimisham test pannunga. Thalaiya thaandi ponaa 5 kammi, varalaiyaa 5 koottunga</li></ol></div>
+<ol class="steps"><li>${gameName} open pannunga</li><li>Mela right corner <b>⚙️ Settings</b> tap pannunga</li><li><b>Sensitivity</b> tab-ku ponga</li><li>Sensitivity pakkathula irukkura <b>HIGH / MEDIUM</b> dropdown preset-a nambaadheenga. Keezha ovvoru slider-ayum (0–200) mela irukka same number-ku <b>+ / −</b> vechu set pannunga</li><li>Training ground-la 10 nimisham test pannunga. Thalaiya thaandi ponaa 10 kammi, varalaiyaa 10 koottunga (illa keezha Sensi test pannunga)</li></ol></div>
+<div class="panel"><h3>🧪 Sensi test — unga finger-ku match pannunga</h3>
+<p>Red dot (thalai) varum. Box-la enga venaalum thottu <b>oru swipe</b>-la crosshair-a adhu mela kondu ponga, appuram viral edunga. 6 round. Unga swipe vechu mela irukkura ellaa numbers-um auto-aa adjust aagum.</p>
+<div class="cal" id="calBox"><canvas id="calCv"></canvas><div class="calmsg" id="calMsg">START TEST tap pannunga</div></div>
+<div class="btnrow"><button class="btn fire sm" id="calGo">▶ START TEST</button>${S.calib !== 1 ? `<button class="btn ghost" id="calReset">↺ Reset (${S.calib > 1 ? "+" : ""}${Math.round((S.calib - 1) * 100)}%)</button>` : ""}</div></div>
 ${locked() ? `<div class="panel" style="text-align:center"><h3 style="justify-content:center">👑 Rush / Sniper sensi venumaa?</h3><p>Premium-la ellaa styles, HUD codes, full settings, no ads.</p><button class="btn fire sm" data-pay>UNLOCK PREMIUM</button></div>` : ""}
 <p class="mini" style="text-align:center">Sensi data: ${esc(c.update_name)} · updated ${esc(c.updated_at || "")}</p>`;
   requestAnimationFrame(() => {
@@ -373,7 +380,75 @@ ${locked() ? `<div class="panel" style="text-align:center"><h3 style="justify-co
   $("#cpAll").onclick = () => copy(textAll, "Sensi copied ✅");
   $("#shareS").onclick = () => { SFX.tap(); if (NATIVE) FFS.share(textAll); else copy(textAll); };
   $("#reSetup").onclick = () => { SFX.tap(); setupScreen(); };
+  bindCalib(v);
   $("#openGame").onclick = () => { SFX.tap(); if (!(NATIVE && FFS.openGame(S.game === "max"))) toast(gameName + " install pannala"); };
+}
+// ---------------- sensi test (calibration) ----------------
+// Simulates the in-game camera: the crosshair moves by finger travel x (General / 200).
+// Overshooting the target means the sensi is too fast for this player's swipe, undershooting means too slow.
+function bindCalib(v) {
+  const box = $("#calBox"), cv = $("#calCv"), msg = $("#calMsg"), go = $("#calGo");
+  if (!box) return;
+  const rs = $("#calReset");
+  if (rs) rs.onclick = () => { SFX.tap(); S.calib = 1; store.set("calib", 1); renderSensi(); toast("Sensi reset ✅"); };
+  const ctx = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
+  let W = 0, H = 0, run = null;
+  const size = () => { W = box.clientWidth; H = box.clientHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  const gain = () => 1.6 * v.general / SCALE;
+  function draw(st) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(255,138,0,.12)"; ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    if (!st) return;
+    const t = st.t; // target head
+    ctx.fillStyle = "rgba(255,45,45,.18)"; ctx.beginPath(); ctx.arc(t.x, t.y, 22, 0, 7); ctx.fill();
+    ctx.fillStyle = "#ff2d2d"; ctx.beginPath(); ctx.arc(t.x, t.y, 9, 0, 7); ctx.fill();
+    const c = st.c; ctx.strokeStyle = st.hit ? "#3dff8a" : "#ffd23f"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(c.x, c.y, 13, 0, 7); ctx.moveTo(c.x - 22, c.y); ctx.lineTo(c.x - 8, c.y); ctx.moveTo(c.x + 8, c.y); ctx.lineTo(c.x + 22, c.y);
+    ctx.moveTo(c.x, c.y - 22); ctx.lineTo(c.x, c.y - 8); ctx.moveTo(c.x, c.y + 8); ctx.lineTo(c.x, c.y + 22); ctx.stroke();
+  }
+  function nextRound() {
+    const st = run; st.c = { x: W / 2, y: H / 2 }; st.hit = false; st.moved = false;
+    const a = Math.random() * Math.PI * 2, d = Math.min(W, H) * (0.28 + Math.random() * 0.14);
+    st.t = { x: W / 2 + Math.cos(a) * d, y: H / 2 + Math.sin(a) * d * 0.8 };
+    st.d = Math.hypot(st.t.x - W / 2, st.t.y - H / 2);
+    msg.textContent = `Round ${st.ratios.length + 1}/6 — oru swipe-la red dot mela!`;
+    draw(st);
+  }
+  function finish() {
+    const r = run.ratios.slice().sort((a, b) => a - b), med = (r[2] + r[3]) / 2;
+    run = null; go.disabled = false;
+    const f = Math.max(0.85, Math.min(1.15, 1 / med));
+    const before = S.calib || 1, after = Math.max(0.8, Math.min(1.2, +(before * f).toFixed(3)));
+    const pct = Math.round((f - 1) * 100);
+    if (Math.abs(pct) <= 4) { msg.textContent = "🎯 PERFECT! Unga sensi already match aagudhu."; SFX.power(); vib(60); return; }
+    S.calib = after; store.set("calib", after);
+    SFX.power(); vib(60);
+    toast(pct < 0 ? `Over-swipe → sensi ${-pct}% kammi panniyaachu ✅` : `Under-swipe → sensi ${pct}% koottiyaachu ✅`);
+    renderSensi();
+  }
+  let last = null;
+  cv.onpointerdown = e => { if (!run || run.busy) return; cv.setPointerCapture(e.pointerId); last = { x: e.clientX, y: e.clientY }; run.moved = false; };
+  cv.onpointermove = e => {
+    if (!run || !last || run.busy) return;
+    const g = gain(); run.c.x += (e.clientX - last.x) * g; run.c.y += (e.clientY - last.y) * g; last = { x: e.clientX, y: e.clientY };
+    run.moved = true; run.hit = Math.hypot(run.c.x - run.t.x, run.c.y - run.t.y) < 18; draw(run);
+  };
+  cv.onpointerup = cv.onpointercancel = () => {
+    if (!run || !last || run.busy) return; last = null;
+    if (!run.moved) return;
+    const ux = (run.t.x - W / 2) / run.d, uy = (run.t.y - H / 2) / run.d;
+    const proj = (run.c.x - W / 2) * ux + (run.c.y - H / 2) * uy, ratio = Math.max(0.3, Math.min(2.5, proj / run.d));
+    run.ratios.push(ratio);
+    const off = Math.round((ratio - 1) * 100);
+    msg.textContent = Math.abs(off) <= 8 ? "✅ Super!" : off > 0 ? `⬆ ${off}% thaandi poachu` : `⬇ ${-off}% kammi`;
+    run.hit ? SFX.blip() : SFX.tap(); vib(25);
+    run.busy = true;
+    setTimeout(() => { if (!run) return; run.busy = false; if (run.ratios.length >= 6) finish(); else nextRound(); }, 650);
+  };
+  go.onclick = () => { ac(); SFX.tap(); size(); run = { ratios: [] }; go.disabled = true; nextRound(); };
+  size(); draw(null);
 }
 const LOCK_HTML = what => `<div class="panel lockp"><div class="lk3d">🔒</div><h3 style="justify-content:center">${what} — Premium</h3>
 <p style="text-align:center">Unlock pannaa ellaa premium features-um kidaikkum:</p>
