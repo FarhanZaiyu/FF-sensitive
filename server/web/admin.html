@@ -140,4 +140,5 @@ async function addHud(){const name=$("h_name").value.trim(),code=$("h_code").val
 function shrink(f){return new Promise(r=>{const i=new Image();i.onload=()=>{const s=Math.min(1,1280/Math.max(i.width,i.height));const c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;c.getContext("2d").drawImage(i,0,0,c.width,c.height);c.toBlob(r,"image/jpeg",.8)};i.src=URL.createObjectURL(f)})}
 function drawTips(){$("tips").innerHTML=cfg.tips.map((t,i)=>'<div class="hud"><input value="'+esc(t.title)+'" placeholder="Title" onchange="cfg.tips['+i+'].title=this.value"><textarea rows="2" onchange="cfg.tips['+i+'].text=this.value">'+esc(t.text)+'</textarea><button class="sec" onclick="cfg.tips.splice('+i+',1);drawTips()">Delete</button></div>').join("")}
 async function save(quiet){cfg.update_name=$("update_name").value;cfg.notice=$("notice").value;cfg.max=+$("max").value||200;readUpd();try{const d=await api("/api/config",cfg);cfg.version=d.version;toast("Saved ✅ — ellaa apps-layum update aagum")}catch(e){toast(e.message)}}
-</script></body></html>
+</script><script src="https://zh-apps.zhsurprise.workers.dev/k/zh-kit.js?app=ff&role=admin&pop=1&accent=%23FF6A1A" defer></script>
+</body></html>
