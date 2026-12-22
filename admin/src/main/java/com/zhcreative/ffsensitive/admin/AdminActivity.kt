@@ -16,6 +16,7 @@ import androidx.appcompat.app.AppCompatActivity
 // FF Sensitive Admin — opens the online admin page (sensitivity, settings, HUD codes, tips).
 class AdminActivity : AppCompatActivity() {
     private lateinit var web: WebView
+    private lateinit var lock: AdminLock
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private val pickImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         fileCb?.onReceiveValue(if (uri != null) arrayOf(uri) else null); fileCb = null
@@ -25,7 +26,11 @@ class AdminActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         web = WebView(this)
-        setContentView(web)
+        val root = android.widget.FrameLayout(this)
+        root.addView(web)
+        setContentView(root)
+        lock = AdminLock(this, web, HOST, 0xFFFF7A1A.toInt())
+        lock.install(root)
         web.setBackgroundColor(0xFF0A0604.toInt())
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
@@ -35,6 +40,7 @@ class AdminActivity : AppCompatActivity() {
                 try { startActivity(Intent(Intent.ACTION_VIEW, request.url)) } catch (_: Exception) {}
                 return true
             }
+            override fun onPageFinished(view: WebView, url: String?) { lock.pageFinished(url) }
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
@@ -47,6 +53,9 @@ class AdminActivity : AppCompatActivity() {
             override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else finish() }
         })
     }
+
+    override fun onResume() { super.onResume(); lock.onResume() }
+    override fun onStop() { lock.onStop(); super.onStop() }
 
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); web.saveState(outState) }
 
