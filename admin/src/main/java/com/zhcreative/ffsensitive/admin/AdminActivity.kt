@@ -25,6 +25,7 @@ class AdminActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.zhcreative.update.ZhUpdate.start(this, "")
         web = WebView(this)
         val root = android.widget.FrameLayout(this)
         root.addView(web)
