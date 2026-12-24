@@ -10,7 +10,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.zhcreative.ffsensitive"
+        applicationId = "com.zhcreative.ffsensi"
         minSdk = 24
         targetSdk = 35
         versionCode = buildNumber
@@ -25,19 +25,23 @@ android {
 
     signingConfigs {
         create("ffs") {
-            storeFile = rootProject.file("signing/ffs.p12")
-            storePassword = "ffsensitive"
-            keyAlias = "ffs"
-            keyPassword = "ffsensitive"
-            storeType = "PKCS12"
+            // The key is never in the repo. GitHub Actions restores it from the FFS_KEY secret.
+            val ks = System.getenv("FFS_KEYSTORE")
+            if (!ks.isNullOrBlank()) {
+                storeFile = file(ks)
+                storePassword = System.getenv("FFS_KEY_PASS")
+                keyAlias = "ffs"
+                keyPassword = System.getenv("FFS_KEY_PASS")
+                storeType = "PKCS12"
+            }
         }
     }
 
     buildTypes {
-        debug { signingConfig = signingConfigs.getByName("ffs") }
+        debug { }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("ffs")
+            signingConfig = if (System.getenv("FFS_KEYSTORE").isNullOrBlank()) signingConfigs.getByName("debug") else signingConfigs.getByName("ffs")
         }
     }
 

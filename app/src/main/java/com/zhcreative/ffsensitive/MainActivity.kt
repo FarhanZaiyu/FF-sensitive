@@ -310,6 +310,15 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun installUpdate(url: String) = downloadUpdate(url)
 
+        /** The first versions used another package name and a signing key that is retired. */
+        @JavascriptInterface
+        fun oldAppInstalled(): Boolean = try { packageManager.getPackageInfo(OLD_PACKAGE, 0); true } catch (_: Exception) { false }
+
+        @JavascriptInterface
+        fun removeOldApp() = runOnUiThread {
+            try { startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$OLD_PACKAGE"))) } catch (_: Exception) {}
+        }
+
         @JavascriptInterface
         fun retryInstall() = runOnUiThread { if (pendingApk != null) promptInstall() }
     }
@@ -320,5 +329,8 @@ class MainActivity : AppCompatActivity() {
         true
     } catch (_: Exception) { false }
 
-    companion object { const val UPDATE_PREFIX = "https://github.com/farhanzaiyu/ff-sensitive/releases/download/" }
+    companion object {
+        const val OLD_PACKAGE = "com.zhcreative.ffsensitive"
+        const val UPDATE_PREFIX = "https://github.com/farhanzaiyu/ff-sensitive/releases/download/"
+    }
 }

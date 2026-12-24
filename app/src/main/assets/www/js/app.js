@@ -583,15 +583,26 @@ function openTab(p) {
 }
 
 // ---------------- payment sheet ----------------
-let payMode = "bank";
+let payMode = "bank", agreedTerms = false;
+const TERMS = "https://zh-terms.zhsurprise.workers.dev/";
+// Terms tick before paying; the accept time is kept on zh-terms as proof of the order
+function agreed(method) {
+  if (!agreedTerms) { const l = $("#agreeL"); if (l) { l.classList.add("need"); l.scrollIntoView({ block: "center" }); } toast("Mudhalla refund box-ah tick pannunga"); return false; }
+  try { fetch(TERMS + "accept", { method: "POST", keepalive: true, body: JSON.stringify({ product: "ff", ref: S.uid, method }) }).catch(() => {}); } catch {}
+  return true;
+}
 function openPay() {
   const p = pricing(), b = S.cfg.bank || {}, sh = $("#paySheet");
   const pending = S.lastOrder && S.lastOrder.status === "pending";
   sh.innerHTML = `<div class="sheet"><button class="x" id="payX" aria-label="Close">✕</button>
 <div class="crown">👑</div><h2>FF Sensitive PREMIUM</h2><p class="mini">${p.days} naal · ellaa features · no ads</p>
 <div class="ptabs"><button data-m="bank" class="${payMode === "bank" ? "on" : ""}">🇱🇰 Bank<br><b>LKR ${p.lkr}</b></button><button data-m="pp" class="${payMode === "pp" ? "on" : ""}">🌍 PayPal / Card<br><b>$${p.usd}</b></button></div>
+<label class="agree" id="agreeL"><input type="checkbox" id="agree"><span>Idhu digital product. Premium unlock aana aprom refund illa. <a href="#" id="termsA">Terms</a></span></label>
 <div id="payBody"></div></div>`;
   const body = $("#payBody");
+  $("#agree").checked = agreedTerms;
+  $("#agree").onchange = () => { agreedTerms = $("#agree").checked; $("#agreeL").classList.remove("need"); };
+  $("#termsA").onclick = e => { e.preventDefault(); const u = TERMS + "ff"; if (NATIVE) FFS.openUrl(u); else window.open(u, "_blank"); };
   if (payMode === "bank") {
     body.innerHTML = pending ? `<div class="panel"><h3>⏳ Slip check aagudhu</h3><p>Unga slip kidaichiduchu. Admin check panni unlock pannuvaanga (perumbaalum sila mani nerathula). App-a thirumba open pannaa thaanaave unlock aagum.</p><button class="btn ghost" id="payNew">Innoru slip anuppa</button></div>` : `
 <div class="panel"><h3>1️⃣ Indha account-ku LKR ${p.lkr} anuppunga</h3>
@@ -612,6 +623,7 @@ function openPay() {
     };
     const ss = $("#slipSend"); if (ss) ss.onclick = async () => {
       if (!slip) return toast("Mudhalla slip photo select pannunga");
+      if (!agreed("bank")) return;
       ss.disabled = true; ss.textContent = "Sending…";
       try { await fn({ action: "bank_order", uid: S.uid, name: $("#payName").value, slip }); SFX.lock(); vib(40); toast("Slip anuppiyaachu ✅"); S.lastOrder = { status: "pending" }; openPay(); }
       catch (e) { toast(e.message); ss.disabled = false; ss.textContent = "📤 SEND SLIP"; }
@@ -622,6 +634,7 @@ function openPay() {
 <button class="btn big" id="ppGo" style="background:#ffc439;color:#111;margin-top:8px">Pay $${p.usd} with PayPal / Card</button>
 <p class="mini" style="text-align:center">Pay panni app-ku thirumba vaanga — thaanaave check aagum.</p></div>`;
     $("#ppGo").onclick = async () => {
+      if (!agreed("paypal")) return;
       const g = $("#ppGo"); g.disabled = true; g.textContent = "Opening PayPal…"; SFX.tap();
       try { const d = await fn({ action: "pp_create", uid: S.uid }); if (NATIVE) FFS.openUrl(d.approve_url); else window.open(d.approve_url, "_blank"); g.textContent = "Pay panniteenga-naa app thaanaave unlock aagum ✅"; }
       catch (e) { toast("PayPal start aagala. Bank transfer try pannunga."); g.disabled = false; g.textContent = "Pay $" + p.usd + " with PayPal / Card"; }
@@ -634,6 +647,19 @@ function openPay() {
 function closePay() { const sh = $("#paySheet"); if (!sh) return; sh.classList.remove("on"); setTimeout(() => sh.classList.add("hidden"), 250); }
 function shrinkImg(f) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => { const s = Math.min(1, 1400 / Math.max(i.width, i.height)); const c = document.createElement("canvas"); c.width = i.width * s; c.height = i.height * s; c.getContext("2d").drawImage(i, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", .78)); }; i.onerror = rej; i.src = URL.createObjectURL(f); });
+}
+
+// ---------------- old app (signed with the retired key): ask to delete it ----------------
+function checkOldApp() {
+  if (!NATIVE || typeof FFS.oldAppInstalled !== "function") return;
+  try { if (!FFS.oldAppInstalled()) return; } catch { return; }
+  const sh = $("#updSheet"); if (!sh || upd.open) return;
+  sh.innerHTML = `<div class="sheet upd"><div class="crown">🔒</div><h2>Pazhaya app-ah delete pannunga</h2>
+<div class="panel"><p>Pudhu FF Sensitive install aagiduchu ✅ Unga phone safety-ku pazhaya app inimel vendaam.</p></div>
+<div class="btnrow" style="justify-content:center"><button class="btn fire" id="oldDel">DELETE OLD APP</button><button class="btn ghost" id="oldLater">Later</button></div></div>`;
+  sh.classList.remove("hidden"); requestAnimationFrame(() => sh.classList.add("on")); upd.open = true;
+  $("#oldDel").onclick = () => { SFX.tap(); try { FFS.removeOldApp(); } catch {} closeUpd(); };
+  $("#oldLater").onclick = () => { SFX.tap(); closeUpd(); };
 }
 
 // ---------------- app update (checks GitHub releases on open) ----------------
@@ -700,7 +726,7 @@ function boot() {
     S.device = readDevice(); S.tier = tierOf(S.device);
     $("#startBtn").querySelector("span").textContent = "🎯 OPEN MY SENSI";
     $("#startBtn").onclick = () => { ac(); SFX.power(); show("main"); renderAll(); openTab("sensi"); };
-    loadConfig().then(() => { if (current === "main") renderAll(); checkUpdate(); });
+    loadConfig().then(() => { if (current === "main") renderAll(); checkUpdate().then(checkOldApp); });
   } else loadConfig().then(checkUpdate);
   S.device = S.device || readDevice();
   syncUser(true).then(() => { if (current === "main") renderAll(); loadHuds(); });

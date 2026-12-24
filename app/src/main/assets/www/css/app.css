@@ -171,3 +171,5 @@ body.lite .panel{backdrop-filter:none;background:rgba(26,12,6,.92)}
 .updbar{height:10px;border-radius:6px;background:#2a1710;overflow:hidden;margin:12px 4px 6px}
 .updbar>div{height:100%;width:0;background:linear-gradient(90deg,#ff2a00,#ff8a00,#ffd23f);transition:width .3s}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+.agree{display:flex;gap:12px;align-items:flex-start;margin:12px 0;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.22);font-size:16px;line-height:1.4;text-align:left}.agree input{width:24px;height:24px;flex:none;margin:0;accent-color:#ff6a1a}.agree a{color:#ffb27d}.agree.need{border-color:#ff6a4d;box-shadow:0 0 0 2px #ff6a4d}

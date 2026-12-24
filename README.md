@@ -9,3 +9,6 @@
 - Ads use Google's AdMob **test** ids. Put your own AdMob app id and banner id in `app/build.gradle.kts` before publishing.
 
 Not affiliated with Garena or Free Fire.
+
+## Signing
+The signing key is not in this repo. GitHub Actions reads it from the `FFS_KEY` secret (Settings > Secrets and variables > Actions).
